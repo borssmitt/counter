@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,17 +70,20 @@ fun CounterApp() {
 
     val context = LocalContext.current
 
-    val preferences =
-        remember {
-            context.getSharedPreferences(
-                "counter_settings",
-                android.content.Context.MODE_PRIVATE
-            )
-        }
+    val preferences = remember {
+        context.getSharedPreferences(
+            "counter_settings",
+            android.content.Context.MODE_PRIVATE
+        )
+    }
 
     var selectedCategory by remember {
         mutableStateOf<MeterCategory?>(null)
     }
+
+    // -------------------------
+    // GAS SETTINGS
+    // -------------------------
 
     var gasProviderName by remember {
         mutableStateOf(
@@ -115,6 +121,10 @@ fun CounterApp() {
         )
     }
 
+    // -------------------------
+    // ELECTRICITY SETTINGS
+    // -------------------------
+
     var electricityProviderName by remember {
         mutableStateOf(
             preferences.getString(
@@ -151,13 +161,21 @@ fun CounterApp() {
         )
     }
 
+    // -------------------------
+    // MAIN SCREEN
+    // -------------------------
+
     if (selectedCategory == null) {
 
         MainScreen(
             gasProviderName = gasProviderName,
             gasProviderEmail = gasProviderEmail,
-            electricityProviderName = electricityProviderName,
-            electricityProviderEmail = electricityProviderEmail,
+
+            electricityProviderName =
+                electricityProviderName,
+
+            electricityProviderEmail =
+                electricityProviderEmail,
 
             onGasClick = {
                 selectedCategory =
@@ -205,34 +223,38 @@ fun CounterApp() {
 
             onProviderNameChange = { value ->
 
-                if (isGas)
+                if (isGas) {
                     gasProviderName = value
-                else
+                } else {
                     electricityProviderName = value
+                }
             },
 
             onProviderEmailChange = { value ->
 
-                if (isGas)
+                if (isGas) {
                     gasProviderEmail = value
-                else
+                } else {
                     electricityProviderEmail = value
+                }
             },
 
             onAccountNumberChange = { value ->
 
-                if (isGas)
+                if (isGas) {
                     gasAccountNumber = value
-                else
+                } else {
                     electricityAccountNumber = value
+                }
             },
 
             onDigitsCountChange = { value ->
 
-                if (isGas)
+                if (isGas) {
                     gasDigitsCount = value
-                else
+                } else {
                     electricityDigitsCount = value
+                }
             },
 
             onSaveSettings = {
@@ -304,6 +326,9 @@ fun MainScreen(
         modifier =
             Modifier
                 .fillMaxSize()
+                .verticalScroll(
+                    rememberScrollState()
+                )
                 .padding(20.dp),
 
         horizontalAlignment =
@@ -345,10 +370,17 @@ fun MainScreen(
             title = "⚡ Электричество",
             providerName =
                 electricityProviderName,
+
             providerEmail =
                 electricityProviderEmail,
+
             onClick =
                 onElectricityClick
+        )
+
+        Spacer(
+            modifier =
+                Modifier.height(30.dp)
         )
     }
 }
@@ -384,10 +416,11 @@ fun CategoryCard(
 
             Text(
                 text =
-                    if (providerName.isBlank())
+                    if (providerName.isBlank()) {
                         "Провайдер: не настроен"
-                    else
+                    } else {
                         "Провайдер: $providerName"
+                    }
             )
 
             Spacer(
@@ -397,10 +430,11 @@ fun CategoryCard(
 
             Text(
                 text =
-                    if (providerEmail.isBlank())
+                    if (providerEmail.isBlank()) {
                         "Email: не указан"
-                    else
-                        "Email: $providerEmail",
+                    } else {
+                        "Email: $providerEmail"
+                    },
 
                 color =
                     Color.Gray
@@ -420,10 +454,11 @@ fun CategoryCard(
                 Text(
                     if (
                         providerName.isBlank()
-                    )
+                    ) {
                         "НАСТРОИТЬ"
-                    else
+                    } else {
                         "ОТКРЫТЬ"
+                    }
                 )
             }
         }
@@ -464,8 +499,21 @@ fun MeterScreen(
         mutableStateOf("")
     }
 
-    var settingsSavedText by remember {
-        mutableStateOf("")
+    /*
+     Если провайдер ещё не настроен,
+     сразу показываем настройки.
+
+     Если уже настроен —
+     сразу показываем рабочий экран.
+    */
+    var showSettings by remember(category) {
+        mutableStateOf(
+            providerName.isBlank()
+        )
+    }
+
+    var justSaved by remember {
+        mutableStateOf(false)
     }
 
     fun createImageUri(): Uri {
@@ -493,6 +541,10 @@ fun MeterScreen(
             imageFile
         )
     }
+
+    // -------------------------
+    // OCR
+    // -------------------------
 
     fun recognizeText(
         uri: Uri
@@ -642,6 +694,10 @@ fun MeterScreen(
             }
     }
 
+    // -------------------------
+    // CAMERA
+    // -------------------------
+
     val cameraLauncher =
         rememberLauncherForActivityResult(
             contract =
@@ -665,10 +721,17 @@ fun MeterScreen(
             }
         }
 
+    // -------------------------
+    // SCREEN
+    // -------------------------
+
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
+                .verticalScroll(
+                    rememberScrollState()
+                )
                 .padding(20.dp),
 
         horizontalAlignment =
@@ -689,7 +752,10 @@ fun MeterScreen(
             Button(
                 onClick = onBack
             ) {
-                Text("← Назад")
+
+                Text(
+                    "← Назад"
+                )
             }
 
             Text(
@@ -697,12 +763,14 @@ fun MeterScreen(
                     if (
                         category ==
                         MeterCategory.GAS
-                    )
+                    ) {
                         "🔥 Газ"
-                    else
-                        "⚡ Электричество",
+                    } else {
+                        "⚡ Электричество"
+                    },
 
                 fontSize = 24.sp,
+
                 fontWeight =
                     FontWeight.Bold
             )
@@ -713,22 +781,193 @@ fun MeterScreen(
                 Modifier.height(20.dp)
         )
 
-        Card(
-            modifier =
-                Modifier.fillMaxWidth()
-        ) {
+        // -------------------------
+        // SETTINGS OPEN
+        // -------------------------
 
-            Column(
+        if (showSettings) {
+
+            Card(
                 modifier =
-                    Modifier.padding(20.dp)
+                    Modifier.fillMaxWidth()
             ) {
+
+                Column(
+                    modifier =
+                        Modifier.padding(20.dp)
+                ) {
+
+                    Text(
+                        text = "Настройки",
+
+                        fontSize = 22.sp,
+
+                        fontWeight =
+                            FontWeight.Bold
+                    )
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(14.dp)
+                    )
+
+                    OutlinedTextField(
+                        value =
+                            providerName,
+
+                        onValueChange =
+                            onProviderNameChange,
+
+                        modifier =
+                            Modifier.fillMaxWidth(),
+
+                        label = {
+                            Text(
+                                "Название провайдера"
+                            )
+                        },
+
+                        singleLine = true
+                    )
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(10.dp)
+                    )
+
+                    OutlinedTextField(
+                        value =
+                            providerEmail,
+
+                        onValueChange =
+                            onProviderEmailChange,
+
+                        modifier =
+                            Modifier.fillMaxWidth(),
+
+                        label = {
+                            Text(
+                                "Email провайдера"
+                            )
+                        },
+
+                        keyboardOptions =
+                            KeyboardOptions(
+                                keyboardType =
+                                    KeyboardType.Email
+                            ),
+
+                        singleLine = true
+                    )
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(10.dp)
+                    )
+
+                    OutlinedTextField(
+                        value =
+                            accountNumber,
+
+                        onValueChange =
+                            onAccountNumberChange,
+
+                        modifier =
+                            Modifier.fillMaxWidth(),
+
+                        label = {
+                            Text(
+                                "Лицевой счёт"
+                            )
+                        },
+
+                        singleLine = true
+                    )
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(10.dp)
+                    )
+
+                    OutlinedTextField(
+                        value =
+                            digitsCount,
+
+                        onValueChange = { value ->
+
+                            onDigitsCountChange(
+                                value
+                                    .filter {
+                                        it.isDigit()
+                                    }
+                                    .take(2)
+                            )
+                        },
+
+                        modifier =
+                            Modifier.fillMaxWidth(),
+
+                        label = {
+                            Text(
+                                "Сколько цифр до запятой?"
+                            )
+                        },
+
+                        supportingText = {
+
+                            Text(
+                                "Берём это количество цифр слева"
+                            )
+                        },
+
+                        keyboardOptions =
+                            KeyboardOptions(
+                                keyboardType =
+                                    KeyboardType.Number
+                            ),
+
+                        singleLine = true
+                    )
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(16.dp)
+                    )
+
+                    Button(
+                        onClick = {
+
+                            onSaveSettings()
+
+                            justSaved = true
+
+                            showSettings = false
+                        },
+
+                        modifier =
+                            Modifier.fillMaxWidth()
+                    ) {
+
+                        Text(
+                            "СОХРАНИТЬ НАСТРОЙКИ"
+                        )
+                    }
+                }
+            }
+
+        } else {
+
+            // -------------------------
+            // SAVED SETTINGS SUMMARY
+            // -------------------------
+
+            if (justSaved) {
 
                 Text(
                     text =
-                        "Настройки",
+                        "✓ Данные сохранены",
 
-                    fontSize =
-                        20.sp,
+                    fontSize = 18.sp,
 
                     fontWeight =
                         FontWeight.Bold
@@ -738,171 +977,72 @@ fun MeterScreen(
                     modifier =
                         Modifier.height(12.dp)
                 )
+            }
 
-                OutlinedTextField(
-                    value =
-                        providerName,
-
-                    onValueChange =
-                        onProviderNameChange,
-
-                    modifier =
-                        Modifier.fillMaxWidth(),
-
-                    label = {
-                        Text(
-                            "Название провайдера"
-                        )
+            Text(
+                text =
+                    if (
+                        providerName.isBlank()
+                    ) {
+                        "Провайдер не настроен"
+                    } else {
+                        providerName
                     },
 
-                    singleLine = true
-                )
+                fontSize = 19.sp,
+
+                fontWeight =
+                    FontWeight.Medium
+            )
+
+            if (
+                providerEmail.isNotBlank()
+            ) {
 
                 Spacer(
                     modifier =
-                        Modifier.height(10.dp)
+                        Modifier.height(4.dp)
                 )
 
-                OutlinedTextField(
-                    value =
+                Text(
+                    text =
                         providerEmail,
 
-                    onValueChange =
-                        onProviderEmailChange,
-
-                    modifier =
-                        Modifier.fillMaxWidth(),
-
-                    label = {
-                        Text(
-                            "Email провайдера"
-                        )
-                    },
-
-                    keyboardOptions =
-                        KeyboardOptions(
-                            keyboardType =
-                                KeyboardType.Email
-                        ),
-
-                    singleLine = true
+                    color =
+                        Color.Gray
                 )
+            }
 
-                Spacer(
-                    modifier =
-                        Modifier.height(10.dp)
+            Spacer(
+                modifier =
+                    Modifier.height(10.dp)
+            )
+
+            OutlinedButton(
+                onClick = {
+
+                    showSettings = true
+
+                    justSaved = false
+                },
+
+                modifier =
+                    Modifier.fillMaxWidth()
+            ) {
+
+                Text(
+                    "⚙ ИЗМЕНИТЬ НАСТРОЙКИ"
                 )
-
-                OutlinedTextField(
-                    value =
-                        accountNumber,
-
-                    onValueChange =
-                        onAccountNumberChange,
-
-                    modifier =
-                        Modifier.fillMaxWidth(),
-
-                    label = {
-                        Text(
-                            "Лицевой счёт"
-                        )
-                    },
-
-                    singleLine = true
-                )
-
-                Spacer(
-                    modifier =
-                        Modifier.height(10.dp)
-                )
-
-                OutlinedTextField(
-                    value =
-                        digitsCount,
-
-                    onValueChange = { value ->
-
-                        onDigitsCountChange(
-                            value
-                                .filter {
-                                    it.isDigit()
-                                }
-                                .take(2)
-                        )
-                    },
-
-                    modifier =
-                        Modifier.fillMaxWidth(),
-
-                    label = {
-                        Text(
-                            "Сколько цифр до запятой?"
-                        )
-                    },
-
-                    supportingText = {
-                        Text(
-                            "Берём это количество цифр слева"
-                        )
-                    },
-
-                    keyboardOptions =
-                        KeyboardOptions(
-                            keyboardType =
-                                KeyboardType.Number
-                        ),
-
-                    singleLine = true
-                )
-
-                Spacer(
-                    modifier =
-                        Modifier.height(14.dp)
-                )
-
-                Button(
-                    onClick = {
-
-                        onSaveSettings()
-
-                        settingsSavedText =
-                            "Настройки сохранены"
-                    },
-
-                    modifier =
-                        Modifier.fillMaxWidth()
-                ) {
-
-                    Text(
-                        "СОХРАНИТЬ НАСТРОЙКИ"
-                    )
-                }
-
-                if (
-                    settingsSavedText
-                        .isNotBlank()
-                ) {
-
-                    Spacer(
-                        modifier =
-                            Modifier.height(8.dp)
-                    )
-
-                    Text(
-                        text =
-                            settingsSavedText,
-
-                        color =
-                            Color.Gray
-                    )
-                }
             }
         }
 
+        // -------------------------
+        // CAMERA BUTTON
+        // -------------------------
+
         Spacer(
             modifier =
-                Modifier.height(18.dp)
+                Modifier.height(22.dp)
         )
 
         Button(
@@ -935,13 +1075,17 @@ fun MeterScreen(
             )
         }
 
+        // -------------------------
+        // PHOTO
+        // -------------------------
+
         if (
             photoUri != null
         ) {
 
             Spacer(
                 modifier =
-                    Modifier.height(16.dp)
+                    Modifier.height(18.dp)
             )
 
             val bitmap =
@@ -1001,7 +1145,7 @@ fun MeterScreen(
 
             Spacer(
                 modifier =
-                    Modifier.height(12.dp)
+                    Modifier.height(14.dp)
             )
 
             if (
@@ -1068,7 +1212,7 @@ fun MeterScreen(
 
                     Spacer(
                         modifier =
-                            Modifier.height(10.dp)
+                            Modifier.height(14.dp)
                     )
 
                     Text(
@@ -1079,12 +1223,12 @@ fun MeterScreen(
                             18.sp,
 
                         fontWeight =
-                            FontWeight.Medium
+                            FontWeight.Bold
                     )
 
                     Spacer(
                         modifier =
-                            Modifier.height(10.dp)
+                            Modifier.height(14.dp)
                     )
 
                     Row(
@@ -1132,9 +1276,11 @@ fun MeterScreen(
                         Button(
                             onClick = {
 
-                                // Следующий этап:
-                                // сохраняем показание
-                                // и готовим отправку
+                                /*
+                                 Следующий этап:
+                                 сохраняем показание
+                                 в историю.
+                                */
 
                             },
 
@@ -1153,13 +1299,17 @@ fun MeterScreen(
             }
         }
 
+        // -------------------------
+        // ERROR
+        // -------------------------
+
         if (
             errorText.isNotBlank()
         ) {
 
             Spacer(
                 modifier =
-                    Modifier.height(10.dp)
+                    Modifier.height(14.dp)
             )
 
             Text(
@@ -1175,5 +1325,12 @@ fun MeterScreen(
                     TextAlign.Center
             )
         }
+
+        // дополнительное пространство,
+        // чтобы нижние кнопки было удобно нажимать
+        Spacer(
+            modifier =
+                Modifier.height(50.dp)
+        )
     }
 }
