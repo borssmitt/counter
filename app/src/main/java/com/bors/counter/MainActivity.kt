@@ -57,10 +57,396 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+enum class MeterCategory {
+    GAS,
+    ELECTRICITY
+}
+
 @Composable
 fun CounterApp() {
 
     val context = LocalContext.current
+
+    val preferences =
+        remember {
+            context.getSharedPreferences(
+                "counter_settings",
+                android.content.Context.MODE_PRIVATE
+            )
+        }
+
+    var selectedCategory by remember {
+        mutableStateOf<MeterCategory?>(null)
+    }
+
+    var gasProviderName by remember {
+        mutableStateOf(
+            preferences.getString(
+                "gas_provider_name",
+                ""
+            ) ?: ""
+        )
+    }
+
+    var gasProviderEmail by remember {
+        mutableStateOf(
+            preferences.getString(
+                "gas_provider_email",
+                ""
+            ) ?: ""
+        )
+    }
+
+    var gasAccountNumber by remember {
+        mutableStateOf(
+            preferences.getString(
+                "gas_account_number",
+                ""
+            ) ?: ""
+        )
+    }
+
+    var gasDigitsCount by remember {
+        mutableStateOf(
+            preferences.getString(
+                "gas_digits_count",
+                "6"
+            ) ?: "6"
+        )
+    }
+
+    var electricityProviderName by remember {
+        mutableStateOf(
+            preferences.getString(
+                "electricity_provider_name",
+                ""
+            ) ?: ""
+        )
+    }
+
+    var electricityProviderEmail by remember {
+        mutableStateOf(
+            preferences.getString(
+                "electricity_provider_email",
+                ""
+            ) ?: ""
+        )
+    }
+
+    var electricityAccountNumber by remember {
+        mutableStateOf(
+            preferences.getString(
+                "electricity_account_number",
+                ""
+            ) ?: ""
+        )
+    }
+
+    var electricityDigitsCount by remember {
+        mutableStateOf(
+            preferences.getString(
+                "electricity_digits_count",
+                "6"
+            ) ?: "6"
+        )
+    }
+
+    if (selectedCategory == null) {
+
+        MainScreen(
+            gasProviderName = gasProviderName,
+            gasProviderEmail = gasProviderEmail,
+            electricityProviderName = electricityProviderName,
+            electricityProviderEmail = electricityProviderEmail,
+
+            onGasClick = {
+                selectedCategory =
+                    MeterCategory.GAS
+            },
+
+            onElectricityClick = {
+                selectedCategory =
+                    MeterCategory.ELECTRICITY
+            }
+        )
+
+    } else {
+
+        val isGas =
+            selectedCategory == MeterCategory.GAS
+
+        MeterScreen(
+            category =
+                selectedCategory!!,
+
+            providerName =
+                if (isGas)
+                    gasProviderName
+                else
+                    electricityProviderName,
+
+            providerEmail =
+                if (isGas)
+                    gasProviderEmail
+                else
+                    electricityProviderEmail,
+
+            accountNumber =
+                if (isGas)
+                    gasAccountNumber
+                else
+                    electricityAccountNumber,
+
+            digitsCount =
+                if (isGas)
+                    gasDigitsCount
+                else
+                    electricityDigitsCount,
+
+            onProviderNameChange = { value ->
+
+                if (isGas)
+                    gasProviderName = value
+                else
+                    electricityProviderName = value
+            },
+
+            onProviderEmailChange = { value ->
+
+                if (isGas)
+                    gasProviderEmail = value
+                else
+                    electricityProviderEmail = value
+            },
+
+            onAccountNumberChange = { value ->
+
+                if (isGas)
+                    gasAccountNumber = value
+                else
+                    electricityAccountNumber = value
+            },
+
+            onDigitsCountChange = { value ->
+
+                if (isGas)
+                    gasDigitsCount = value
+                else
+                    electricityDigitsCount = value
+            },
+
+            onSaveSettings = {
+
+                if (isGas) {
+
+                    preferences
+                        .edit()
+                        .putString(
+                            "gas_provider_name",
+                            gasProviderName
+                        )
+                        .putString(
+                            "gas_provider_email",
+                            gasProviderEmail
+                        )
+                        .putString(
+                            "gas_account_number",
+                            gasAccountNumber
+                        )
+                        .putString(
+                            "gas_digits_count",
+                            gasDigitsCount
+                        )
+                        .apply()
+
+                } else {
+
+                    preferences
+                        .edit()
+                        .putString(
+                            "electricity_provider_name",
+                            electricityProviderName
+                        )
+                        .putString(
+                            "electricity_provider_email",
+                            electricityProviderEmail
+                        )
+                        .putString(
+                            "electricity_account_number",
+                            electricityAccountNumber
+                        )
+                        .putString(
+                            "electricity_digits_count",
+                            electricityDigitsCount
+                        )
+                        .apply()
+                }
+            },
+
+            onBack = {
+                selectedCategory = null
+            }
+        )
+    }
+}
+
+@Composable
+fun MainScreen(
+    gasProviderName: String,
+    gasProviderEmail: String,
+    electricityProviderName: String,
+    electricityProviderEmail: String,
+    onGasClick: () -> Unit,
+    onElectricityClick: () -> Unit
+) {
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+
+        horizontalAlignment =
+            Alignment.CenterHorizontally
+    ) {
+
+        Text(
+            text = "Counter",
+            fontSize = 34.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            text =
+                "Передача показаний счётчиков",
+
+            color =
+                Color.Gray
+        )
+
+        Spacer(
+            modifier =
+                Modifier.height(28.dp)
+        )
+
+        CategoryCard(
+            title = "🔥 Газ",
+            providerName = gasProviderName,
+            providerEmail = gasProviderEmail,
+            onClick = onGasClick
+        )
+
+        Spacer(
+            modifier =
+                Modifier.height(16.dp)
+        )
+
+        CategoryCard(
+            title = "⚡ Электричество",
+            providerName =
+                electricityProviderName,
+            providerEmail =
+                electricityProviderEmail,
+            onClick =
+                onElectricityClick
+        )
+    }
+}
+
+@Composable
+fun CategoryCard(
+    title: String,
+    providerName: String,
+    providerEmail: String,
+    onClick: () -> Unit
+) {
+
+    Card(
+        modifier =
+            Modifier.fillMaxWidth()
+    ) {
+
+        Column(
+            modifier =
+                Modifier.padding(20.dp)
+        ) {
+
+            Text(
+                text = title,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(
+                modifier =
+                    Modifier.height(12.dp)
+            )
+
+            Text(
+                text =
+                    if (providerName.isBlank())
+                        "Провайдер: не настроен"
+                    else
+                        "Провайдер: $providerName"
+            )
+
+            Spacer(
+                modifier =
+                    Modifier.height(4.dp)
+            )
+
+            Text(
+                text =
+                    if (providerEmail.isBlank())
+                        "Email: не указан"
+                    else
+                        "Email: $providerEmail",
+
+                color =
+                    Color.Gray
+            )
+
+            Spacer(
+                modifier =
+                    Modifier.height(16.dp)
+            )
+
+            Button(
+                onClick = onClick,
+                modifier =
+                    Modifier.fillMaxWidth()
+            ) {
+
+                Text(
+                    if (
+                        providerName.isBlank()
+                    )
+                        "НАСТРОИТЬ"
+                    else
+                        "ОТКРЫТЬ"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun MeterScreen(
+    category: MeterCategory,
+    providerName: String,
+    providerEmail: String,
+    accountNumber: String,
+    digitsCount: String,
+    onProviderNameChange: (String) -> Unit,
+    onProviderEmailChange: (String) -> Unit,
+    onAccountNumberChange: (String) -> Unit,
+    onDigitsCountChange: (String) -> Unit,
+    onSaveSettings: () -> Unit,
+    onBack: () -> Unit
+) {
+
+    val context =
+        LocalContext.current
 
     var photoUri by remember {
         mutableStateOf<Uri?>(null)
@@ -68,10 +454,6 @@ fun CounterApp() {
 
     var recognizedValue by remember {
         mutableStateOf("")
-    }
-
-    var integerDigitsCount by remember {
-        mutableStateOf("6")
     }
 
     var isProcessing by remember {
@@ -82,22 +464,28 @@ fun CounterApp() {
         mutableStateOf("")
     }
 
+    var settingsSavedText by remember {
+        mutableStateOf("")
+    }
+
     fun createImageUri(): Uri {
 
-        val imageDir = File(
-            context.cacheDir,
-            "images"
-        )
+        val imageDir =
+            File(
+                context.cacheDir,
+                "images"
+            )
 
         if (!imageDir.exists()) {
             imageDir.mkdirs()
         }
 
-        val imageFile = File.createTempFile(
-            "meter_",
-            ".jpg",
-            imageDir
-        )
+        val imageFile =
+            File.createTempFile(
+                "meter_",
+                ".jpg",
+                imageDir
+            )
 
         return FileProvider.getUriForFile(
             context,
@@ -106,39 +494,45 @@ fun CounterApp() {
         )
     }
 
-    fun recognizeText(uri: Uri) {
+    fun recognizeText(
+        uri: Uri
+    ) {
 
         isProcessing = true
         errorText = ""
         recognizedValue = ""
 
         val requiredDigits =
-            integerDigitsCount.toIntOrNull()
+            digitsCount.toIntOrNull()
 
-        if (requiredDigits == null || requiredDigits <= 0) {
+        if (
+            requiredDigits == null ||
+            requiredDigits <= 0
+        ) {
 
             errorText =
-                "Укажите количество цифр целой части"
+                "Укажите, сколько цифр до запятой"
 
             isProcessing = false
             return
         }
 
-        val image = try {
+        val image =
+            try {
 
-            InputImage.fromFilePath(
-                context,
-                uri
-            )
+                InputImage.fromFilePath(
+                    context,
+                    uri
+                )
 
-        } catch (e: Exception) {
+            } catch (e: Exception) {
 
-            errorText =
-                "Не удалось открыть фотографию"
+                errorText =
+                    "Не удалось открыть фотографию"
 
-            isProcessing = false
-            return
-        }
+                isProcessing = false
+                return
+            }
 
         val recognizer =
             TextRecognition.getClient(
@@ -163,42 +557,50 @@ fun CounterApp() {
                 val candidates =
                     mutableListOf<Candidate>()
 
-                for (block in visionText.textBlocks) {
+                for (
+                    block in
+                    visionText.textBlocks
+                ) {
 
-                    for (line in block.lines) {
+                    for (
+                        line in
+                        block.lines
+                    ) {
 
                         val digits =
-                            line.text.filter {
-                                it.isDigit()
-                            }
+                            line.text
+                                .filter {
+                                    it.isDigit()
+                                }
 
                         val box =
                             line.boundingBox
 
                         if (
-                            digits.length >= requiredDigits &&
+                            digits.length >=
+                            requiredDigits &&
                             box != null
                         ) {
 
-                            val lineCenterX =
-                                box.centerX().toDouble()
-
-                            val lineCenterY =
-                                box.centerY().toDouble()
-
                             val dx =
-                                lineCenterX - imageCenterX
+                                box.centerX() -
+                                imageCenterX
 
                             val dy =
-                                lineCenterY - imageCenterY
+                                box.centerY() -
+                                imageCenterY
 
                             val distance =
-                                dx * dx + dy * dy
+                                dx * dx +
+                                dy * dy
 
                             candidates.add(
                                 Candidate(
-                                    digits = digits,
-                                    distance = distance
+                                    digits =
+                                        digits,
+
+                                    distance =
+                                        distance
                                 )
                             )
                         }
@@ -206,22 +608,27 @@ fun CounterApp() {
                 }
 
                 val bestCandidate =
-                    candidates.minByOrNull {
-                        it.distance
-                    }
+                    candidates
+                        .minByOrNull {
+                            it.distance
+                        }
 
-                if (bestCandidate != null) {
+                if (
+                    bestCandidate != null
+                ) {
 
                     recognizedValue =
                         bestCandidate
                             .digits
-                            .take(requiredDigits)
+                            .take(
+                                requiredDigits
+                            )
 
                 } else {
 
                     errorText =
                         "Не удалось найти показание. " +
-                        "Попробуйте держать окно счётчика ближе к центру кадра."
+                        "Держите окно счётчика ближе к центру кадра."
                 }
 
                 isProcessing = false
@@ -238,7 +645,8 @@ fun CounterApp() {
     val cameraLauncher =
         rememberLauncherForActivityResult(
             contract =
-                ActivityResultContracts.TakePicture()
+                ActivityResultContracts
+                    .TakePicture()
         ) { success ->
 
             if (
@@ -267,22 +675,42 @@ fun CounterApp() {
             Alignment.CenterHorizontally
     ) {
 
-        Text(
-            text = "Counter",
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Row(
+            modifier =
+                Modifier.fillMaxWidth(),
 
-        Text(
-            text =
-                "Передача показаний счётчиков",
-            fontSize = 16.sp,
-            color = Color.Gray
-        )
+            horizontalArrangement =
+                Arrangement.SpaceBetween,
+
+            verticalAlignment =
+                Alignment.CenterVertically
+        ) {
+
+            Button(
+                onClick = onBack
+            ) {
+                Text("← Назад")
+            }
+
+            Text(
+                text =
+                    if (
+                        category ==
+                        MeterCategory.GAS
+                    )
+                        "🔥 Газ"
+                    else
+                        "⚡ Электричество",
+
+                fontSize = 24.sp,
+                fontWeight =
+                    FontWeight.Bold
+            )
+        }
 
         Spacer(
             modifier =
-                Modifier.height(24.dp)
+                Modifier.height(20.dp)
         )
 
         Card(
@@ -292,35 +720,116 @@ fun CounterApp() {
 
             Column(
                 modifier =
-                    Modifier.padding(20.dp),
-
-                horizontalAlignment =
-                    Alignment.CenterHorizontally
+                    Modifier.padding(20.dp)
             ) {
 
                 Text(
-                    text = "🔥 Газ",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
+                    text =
+                        "Настройки",
+
+                    fontSize =
+                        20.sp,
+
+                    fontWeight =
+                        FontWeight.Bold
                 )
 
                 Spacer(
                     modifier =
-                        Modifier.height(16.dp)
+                        Modifier.height(12.dp)
                 )
 
                 OutlinedTextField(
                     value =
-                        integerDigitsCount,
+                        providerName,
+
+                    onValueChange =
+                        onProviderNameChange,
+
+                    modifier =
+                        Modifier.fillMaxWidth(),
+
+                    label = {
+                        Text(
+                            "Название провайдера"
+                        )
+                    },
+
+                    singleLine = true
+                )
+
+                Spacer(
+                    modifier =
+                        Modifier.height(10.dp)
+                )
+
+                OutlinedTextField(
+                    value =
+                        providerEmail,
+
+                    onValueChange =
+                        onProviderEmailChange,
+
+                    modifier =
+                        Modifier.fillMaxWidth(),
+
+                    label = {
+                        Text(
+                            "Email провайдера"
+                        )
+                    },
+
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType =
+                                KeyboardType.Email
+                        ),
+
+                    singleLine = true
+                )
+
+                Spacer(
+                    modifier =
+                        Modifier.height(10.dp)
+                )
+
+                OutlinedTextField(
+                    value =
+                        accountNumber,
+
+                    onValueChange =
+                        onAccountNumberChange,
+
+                    modifier =
+                        Modifier.fillMaxWidth(),
+
+                    label = {
+                        Text(
+                            "Лицевой счёт"
+                        )
+                    },
+
+                    singleLine = true
+                )
+
+                Spacer(
+                    modifier =
+                        Modifier.height(10.dp)
+                )
+
+                OutlinedTextField(
+                    value =
+                        digitsCount,
 
                     onValueChange = { value ->
 
-                        integerDigitsCount =
+                        onDigitsCountChange(
                             value
                                 .filter {
                                     it.isDigit()
                                 }
                                 .take(2)
+                        )
                     },
 
                     modifier =
@@ -328,13 +837,13 @@ fun CounterApp() {
 
                     label = {
                         Text(
-                            "Количество цифр целой части"
+                            "Сколько цифр до запятой?"
                         )
                     },
 
                     supportingText = {
                         Text(
-                            "Сколько цифр слева нужно передавать"
+                            "Берём это количество цифр слева"
                         )
                     },
 
@@ -349,270 +858,43 @@ fun CounterApp() {
 
                 Spacer(
                     modifier =
-                        Modifier.height(8.dp)
+                        Modifier.height(14.dp)
                 )
 
-                Text(
-                    text =
-                        "При съёмке держите окно показаний ближе к центру кадра",
+                Button(
+                    onClick = {
 
-                    fontSize = 13.sp,
-                    color = Color.Gray,
-                    textAlign = TextAlign.Center
-                )
+                        onSaveSettings()
 
-                Spacer(
+                        settingsSavedText =
+                            "Настройки сохранены"
+                    },
+
                     modifier =
-                        Modifier.height(20.dp)
-                )
+                        Modifier.fillMaxWidth()
+                ) {
 
-                if (photoUri == null) {
-
-                    Button(
-                        onClick = {
-
-                            val newUri =
-                                createImageUri()
-
-                            photoUri =
-                                newUri
-
-                            errorText = ""
-                            recognizedValue = ""
-
-                            cameraLauncher.launch(
-                                newUri
-                            )
-                        },
-
-                        modifier =
-                            Modifier.fillMaxWidth()
-                    ) {
-
-                        Text(
-                            "📷 СФОТОГРАФИРОВАТЬ СЧЁТЧИК"
-                        )
-                    }
-
-                } else {
-
-                    val bitmap =
-                        remember(photoUri) {
-
-                            try {
-
-                                context
-                                    .contentResolver
-                                    .openInputStream(
-                                        photoUri!!
-                                    )
-                                    ?.use { inputStream ->
-
-                                        android.graphics.BitmapFactory
-                                            .decodeStream(
-                                                inputStream
-                                            )
-                                    }
-
-                            } catch (e: Exception) {
-
-                                null
-                            }
-                        }
-
-                    if (bitmap != null) {
-
-                        Image(
-                            bitmap =
-                                bitmap.asImageBitmap(),
-
-                            contentDescription =
-                                "Фото счётчика",
-
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(260.dp),
-
-                            contentScale =
-                                ContentScale.Fit
-                        )
-                    }
-
-                    Spacer(
-                        modifier =
-                            Modifier.height(16.dp)
+                    Text(
+                        "СОХРАНИТЬ НАСТРОЙКИ"
                     )
-
-                    if (isProcessing) {
-
-                        CircularProgressIndicator()
-
-                        Spacer(
-                            modifier =
-                                Modifier.height(12.dp)
-                        )
-
-                        Text(
-                            "Распознаём показание..."
-                        )
-
-                    } else {
-
-                        OutlinedTextField(
-                            value =
-                                recognizedValue,
-
-                            onValueChange = { value ->
-
-                                val maxDigits =
-                                    integerDigitsCount
-                                        .toIntOrNull()
-                                        ?: 20
-
-                                recognizedValue =
-                                    value
-                                        .filter {
-                                            it.isDigit()
-                                        }
-                                        .take(
-                                            maxDigits
-                                        )
-                            },
-
-                            modifier =
-                                Modifier.fillMaxWidth(),
-
-                            label = {
-                                Text(
-                                    "Распознанное показание"
-                                )
-                            },
-
-                            keyboardOptions =
-                                KeyboardOptions(
-                                    keyboardType =
-                                        KeyboardType.Number
-                                ),
-
-                            singleLine = true
-                        )
-
-                        Spacer(
-                            modifier =
-                                Modifier.height(10.dp)
-                        )
-
-                        if (
-                            recognizedValue.isNotBlank()
-                        ) {
-
-                            Text(
-                                text =
-                                    "Это верное показание?",
-
-                                fontSize = 18.sp,
-                                fontWeight =
-                                    FontWeight.Medium
-                            )
-
-                            Spacer(
-                                modifier =
-                                    Modifier.height(12.dp)
-                            )
-
-                            Row(
-                                modifier =
-                                    Modifier.fillMaxWidth(),
-
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(
-                                        12.dp
-                                    )
-                            ) {
-
-                                Button(
-                                    onClick = {
-
-                                        val newUri =
-                                            createImageUri()
-
-                                        photoUri =
-                                            newUri
-
-                                        recognizedValue =
-                                            ""
-
-                                        errorText =
-                                            ""
-
-                                        cameraLauncher
-                                            .launch(
-                                                newUri
-                                            )
-                                    },
-
-                                    modifier =
-                                        Modifier.weight(
-                                            1f
-                                        )
-                                ) {
-
-                                    Text(
-                                        "ПЕРЕСНЯТЬ"
-                                    )
-                                }
-
-                                Button(
-                                    onClick = {
-
-                                        /*
-                                         Следующий этап:
-                                         сохраняем показание
-                                         в локальную базу.
-                                        */
-
-                                    },
-
-                                    enabled =
-                                        recognizedValue
-                                            .isNotBlank(),
-
-                                    modifier =
-                                        Modifier.weight(
-                                            1f
-                                        )
-                                ) {
-
-                                    Text(
-                                        "ПОДТВЕРДИТЬ"
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
 
                 if (
-                    errorText.isNotBlank()
+                    settingsSavedText
+                        .isNotBlank()
                 ) {
 
                     Spacer(
                         modifier =
-                            Modifier.height(12.dp)
+                            Modifier.height(8.dp)
                     )
 
                     Text(
                         text =
-                            errorText,
+                            settingsSavedText,
 
                         color =
-                            MaterialTheme
-                                .colorScheme
-                                .error,
-
-                        textAlign =
-                            TextAlign.Center
+                            Color.Gray
                     )
                 }
             }
@@ -620,15 +902,278 @@ fun CounterApp() {
 
         Spacer(
             modifier =
-                Modifier.height(20.dp)
+                Modifier.height(18.dp)
         )
 
-        Text(
-            text =
-                "История показаний пока пуста",
+        Button(
+            onClick = {
 
-            color =
-                Color.Gray
-        )
+                val newUri =
+                    createImageUri()
+
+                photoUri =
+                    newUri
+
+                recognizedValue =
+                    ""
+
+                errorText =
+                    ""
+
+                cameraLauncher
+                    .launch(
+                        newUri
+                    )
+            },
+
+            modifier =
+                Modifier.fillMaxWidth()
+        ) {
+
+            Text(
+                "📷 СФОТОГРАФИРОВАТЬ СЧЁТЧИК"
+            )
+        }
+
+        if (
+            photoUri != null
+        ) {
+
+            Spacer(
+                modifier =
+                    Modifier.height(16.dp)
+            )
+
+            val bitmap =
+                remember(
+                    photoUri
+                ) {
+
+                    try {
+
+                        context
+                            .contentResolver
+                            .openInputStream(
+                                photoUri!!
+                            )
+                            ?.use {
+                                inputStream ->
+
+                                android
+                                    .graphics
+                                    .BitmapFactory
+                                    .decodeStream(
+                                        inputStream
+                                    )
+                            }
+
+                    } catch (
+                        e: Exception
+                    ) {
+
+                        null
+                    }
+                }
+
+            if (
+                bitmap != null
+            ) {
+
+                Image(
+                    bitmap =
+                        bitmap
+                            .asImageBitmap(),
+
+                    contentDescription =
+                        "Фото счётчика",
+
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(
+                                220.dp
+                            ),
+
+                    contentScale =
+                        ContentScale.Fit
+                )
+            }
+
+            Spacer(
+                modifier =
+                    Modifier.height(12.dp)
+            )
+
+            if (
+                isProcessing
+            ) {
+
+                CircularProgressIndicator()
+
+                Spacer(
+                    modifier =
+                        Modifier.height(8.dp)
+                )
+
+                Text(
+                    "Распознаём показание..."
+                )
+
+            } else {
+
+                OutlinedTextField(
+                    value =
+                        recognizedValue,
+
+                    onValueChange = {
+                        value ->
+
+                        val maxDigits =
+                            digitsCount
+                                .toIntOrNull()
+                                ?: 20
+
+                        recognizedValue =
+                            value
+                                .filter {
+                                    it.isDigit()
+                                }
+                                .take(
+                                    maxDigits
+                                )
+                    },
+
+                    modifier =
+                        Modifier.fillMaxWidth(),
+
+                    label = {
+                        Text(
+                            "Распознанное показание"
+                        )
+                    },
+
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType =
+                                KeyboardType.Number
+                        ),
+
+                    singleLine = true
+                )
+
+                if (
+                    recognizedValue
+                        .isNotBlank()
+                ) {
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(10.dp)
+                    )
+
+                    Text(
+                        text =
+                            "Это верное показание?",
+
+                        fontSize =
+                            18.sp,
+
+                        fontWeight =
+                            FontWeight.Medium
+                    )
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(10.dp)
+                    )
+
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth(),
+
+                        horizontalArrangement =
+                            Arrangement.spacedBy(
+                                12.dp
+                            )
+                    ) {
+
+                        Button(
+                            onClick = {
+
+                                val newUri =
+                                    createImageUri()
+
+                                photoUri =
+                                    newUri
+
+                                recognizedValue =
+                                    ""
+
+                                errorText =
+                                    ""
+
+                                cameraLauncher
+                                    .launch(
+                                        newUri
+                                    )
+                            },
+
+                            modifier =
+                                Modifier.weight(
+                                    1f
+                                )
+                        ) {
+
+                            Text(
+                                "ПЕРЕСНЯТЬ"
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+
+                                // Следующий этап:
+                                // сохраняем показание
+                                // и готовим отправку
+
+                            },
+
+                            modifier =
+                                Modifier.weight(
+                                    1f
+                                )
+                        ) {
+
+                            Text(
+                                "ПОДТВЕРДИТЬ"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (
+            errorText.isNotBlank()
+        ) {
+
+            Spacer(
+                modifier =
+                    Modifier.height(10.dp)
+            )
+
+            Text(
+                text =
+                    errorText,
+
+                color =
+                    MaterialTheme
+                        .colorScheme
+                        .error,
+
+                textAlign =
+                    TextAlign.Center
+            )
+        }
     }
 }
