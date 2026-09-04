@@ -1,6 +1,5 @@
 package com.bors.counter
 
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,8 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +34,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,7 +50,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            CounterApp()
+            MaterialTheme {
+                CounterApp()
+            }
         }
     }
 }
@@ -63,9 +62,6 @@ fun CounterApp() {
 
     val context = LocalContext.current
 
-    val backgroundColor = Color(0xFFF4F6F8)
-    val primaryColor = Color(0xFF1E6B45)
-
     var photoUri by remember {
         mutableStateOf<Uri?>(null)
     }
@@ -74,354 +70,565 @@ fun CounterApp() {
         mutableStateOf("")
     }
 
+    var integerDigitsCount by remember {
+        mutableStateOf("6")
+    }
+
     var isProcessing by remember {
         mutableStateOf(false)
     }
 
     var errorText by remember {
         mutableStateOf("")
-    } 
-fun createImageUri(): Uri {
-
-    val imageDir = File(
-        context.cacheDir,
-        "images"
-    )
-
-    if (!imageDir.exists()) {
-        imageDir.mkdirs()
     }
 
-    val imageFile = File.createTempFile(
-        "meter_",
-        ".jpg",
-        imageDir
-    )
+    fun createImageUri(): Uri {
 
-    return FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.fileprovider",
-        imageFile
-    )
-}
+        val imageDir = File(
+            context.cacheDir,
+            "images"
+        )
+
+        if (!imageDir.exists()) {
+            imageDir.mkdirs()
+        }
+
+        val imageFile = File.createTempFile(
+            "meter_",
+            ".jpg",
+            imageDir
+        )
+
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            imageFile
+        )
+    }
 
     fun recognizeText(uri: Uri) {
 
         isProcessing = true
         errorText = ""
+        recognizedValue = ""
 
-        val image = InputImage.fromFilePath(
-            context,
-            uri
-        )
+        val requiredDigits =
+            integerDigitsCount.toIntOrNull()
 
-        val recognizer = TextRecognition.getClient(
-            TextRecognizerOptions.DEFAULT_OPTIONS
-        )
+        if (requiredDigits == null || requiredDigits <= 0) {
 
-        recognizer.process(image)
+            errorText =
+                "Укажите количество цифр целой части"
+
+            isProcessing = false
+            return
+        }
+
+        val image = try {
+
+            InputImage.fromFilePath(
+                context,
+                uri
+            )
+
+        } catch (e: Exception) {
+
+            errorText =
+                "Не удалось открыть фотографию"
+
+            isProcessing = false
+            return
+        }
+
+        val recognizer =
+            TextRecognition.getClient(
+                TextRecognizerOptions.DEFAULT_OPTIONS
+            )
+
+        recognizer
+            .process(image)
             .addOnSuccessListener { visionText ->
 
-                val allText = visionText.text
+                val imageCenterX =
+                    image.width / 2.0
 
-                val numbers = Regex("""\d+""")
-                    .findAll(allText)
-                    .map { it.value }
-                    .toList()
+                val imageCenterY =
+                    image.height / 2.0
 
-                recognizedValue =
-                    numbers.maxByOrNull { it.length }
-                        ?: ""
+                data class Candidate(
+                    val digits: String,
+                    val distance: Double
+                )
 
-                if (recognizedValue.isBlank()) {
-                    errorText = "Цифры не распознаны"
+                val candidates =
+                    mutableListOf<Candidate>()
+
+                for (block in visionText.textBlocks) {
+
+                    for (line in block.lines) {
+
+                        val digits =
+                            line.text.filter {
+                                it.isDigit()
+                            }
+
+                        val box =
+                            line.boundingBox
+
+                        if (
+                            digits.length >= requiredDigits &&
+                            box != null
+                        ) {
+
+                            val lineCenterX =
+                                box.centerX().toDouble()
+
+                            val lineCenterY =
+                                box.centerY().toDouble()
+
+                            val dx =
+                                lineCenterX - imageCenterX
+
+                            val dy =
+                                lineCenterY - imageCenterY
+
+                            val distance =
+                                dx * dx + dy * dy
+
+                            candidates.add(
+                                Candidate(
+                                    digits = digits,
+                                    distance = distance
+                                )
+                            )
+                        }
+                    }
+                }
+
+                val bestCandidate =
+                    candidates.minByOrNull {
+                        it.distance
+                    }
+
+                if (bestCandidate != null) {
+
+                    recognizedValue =
+                        bestCandidate
+                            .digits
+                            .take(requiredDigits)
+
+                } else {
+
+                    errorText =
+                        "Не удалось найти показание. " +
+                        "Попробуйте держать окно счётчика ближе к центру кадра."
                 }
 
                 isProcessing = false
             }
             .addOnFailureListener {
 
-                errorText = "Ошибка распознавания"
+                errorText =
+                    "Ошибка распознавания"
+
                 isProcessing = false
             }
     }
 
     val cameraLauncher =
         rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.TakePicture()
+            contract =
+                ActivityResultContracts.TakePicture()
         ) { success ->
 
-            if (success && photoUri != null) {
+            if (
+                success &&
+                photoUri != null
+            ) {
 
                 recognizeText(
                     photoUri!!
                 )
+
+            } else {
+
+                errorText =
+                    "Фотография не была сделана"
             }
         }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(backgroundColor)
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+
+        horizontalAlignment =
+            Alignment.CenterHorizontally
     ) {
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Text(
+            text = "Counter",
+            fontSize = 34.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            text =
+                "Передача показаний счётчиков",
+            fontSize = 16.sp,
+            color = Color.Gray
+        )
+
+        Spacer(
+            modifier =
+                Modifier.height(24.dp)
+        )
+
+        Card(
+            modifier =
+                Modifier.fillMaxWidth()
         ) {
 
-            Spacer(
-                modifier = Modifier.height(32.dp)
-            )
+            Column(
+                modifier =
+                    Modifier.padding(20.dp),
 
-            Text(
-                text = "Counter",
-                fontSize = 36.sp,
-                fontWeight = FontWeight.Bold,
-                color = primaryColor
-            )
-
-            Text(
-                text = "Передача показаний счётчиков",
-                fontSize = 16.sp,
-                color = Color.Gray
-            )
-
-            Spacer(
-                modifier = Modifier.height(32.dp)
-            )
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White
-                ),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 4.dp
-                )
+                horizontalAlignment =
+                    Alignment.CenterHorizontally
             ) {
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                Text(
+                    text = "🔥 Газ",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
-                    Text(
-                        text = "🔥 Газ",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                Spacer(
+                    modifier =
+                        Modifier.height(16.dp)
+                )
 
-                    Spacer(
-                        modifier = Modifier.height(20.dp)
-                    )
+                OutlinedTextField(
+                    value =
+                        integerDigitsCount,
 
-                    if (photoUri == null) {
+                    onValueChange = { value ->
+
+                        integerDigitsCount =
+                            value
+                                .filter {
+                                    it.isDigit()
+                                }
+                                .take(2)
+                    },
+
+                    modifier =
+                        Modifier.fillMaxWidth(),
+
+                    label = {
+                        Text(
+                            "Количество цифр целой части"
+                        )
+                    },
+
+                    supportingText = {
+                        Text(
+                            "Сколько цифр слева нужно передавать"
+                        )
+                    },
+
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType =
+                                KeyboardType.Number
+                        ),
+
+                    singleLine = true
+                )
+
+                Spacer(
+                    modifier =
+                        Modifier.height(8.dp)
+                )
+
+                Text(
+                    text =
+                        "При съёмке держите окно показаний ближе к центру кадра",
+
+                    fontSize = 13.sp,
+                    color = Color.Gray,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(
+                    modifier =
+                        Modifier.height(20.dp)
+                )
+
+                if (photoUri == null) {
+
+                    Button(
+                        onClick = {
+
+                            val newUri =
+                                createImageUri()
+
+                            photoUri =
+                                newUri
+
+                            errorText = ""
+                            recognizedValue = ""
+
+                            cameraLauncher.launch(
+                                newUri
+                            )
+                        },
+
+                        modifier =
+                            Modifier.fillMaxWidth()
+                    ) {
 
                         Text(
-                            text = "Последнее показание",
-                            fontSize = 15.sp,
-                            color = Color.Gray
+                            "📷 СФОТОГРАФИРОВАТЬ СЧЁТЧИК"
+                        )
+                    }
+
+                } else {
+
+                    val bitmap =
+                        remember(photoUri) {
+
+                            try {
+
+                                context
+                                    .contentResolver
+                                    .openInputStream(
+                                        photoUri!!
+                                    )
+                                    ?.use { inputStream ->
+
+                                        android.graphics.BitmapFactory
+                                            .decodeStream(
+                                                inputStream
+                                            )
+                                    }
+
+                            } catch (e: Exception) {
+
+                                null
+                            }
+                        }
+
+                    if (bitmap != null) {
+
+                        Image(
+                            bitmap =
+                                bitmap.asImageBitmap(),
+
+                            contentDescription =
+                                "Фото счётчика",
+
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(260.dp),
+
+                            contentScale =
+                                ContentScale.Fit
+                        )
+                    }
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(16.dp)
+                    )
+
+                    if (isProcessing) {
+
+                        CircularProgressIndicator()
+
+                        Spacer(
+                            modifier =
+                                Modifier.height(12.dp)
                         )
 
                         Text(
-                            text = "—",
-                            fontSize = 34.sp,
-                            fontWeight = FontWeight.Bold
+                            "Распознаём показание..."
                         )
 
                     } else {
 
-                        val inputStream =
-                            context.contentResolver
-                                .openInputStream(photoUri!!)
+                        OutlinedTextField(
+                            value =
+                                recognizedValue,
 
-                        val bitmap =
-                            BitmapFactory.decodeStream(inputStream)
+                            onValueChange = { value ->
 
-                        inputStream?.close()
+                                val maxDigits =
+                                    integerDigitsCount
+                                        .toIntOrNull()
+                                        ?: 20
 
-                        if (bitmap != null) {
+                                recognizedValue =
+                                    value
+                                        .filter {
+                                            it.isDigit()
+                                        }
+                                        .take(
+                                            maxDigits
+                                        )
+                            },
 
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = "Фото счётчика",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(220.dp),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
+                            modifier =
+                                Modifier.fillMaxWidth(),
 
-                        Spacer(
-                            modifier = Modifier.height(16.dp)
+                            label = {
+                                Text(
+                                    "Распознанное показание"
+                                )
+                            },
+
+                            keyboardOptions =
+                                KeyboardOptions(
+                                    keyboardType =
+                                        KeyboardType.Number
+                                ),
+
+                            singleLine = true
                         )
 
-                        if (isProcessing) {
+                        Spacer(
+                            modifier =
+                                Modifier.height(10.dp)
+                        )
 
-                            Text(
-                                text = "Распознаю показание...",
-                                color = Color.Gray
-                            )
-
-                        } else {
-
-                            Text(
-                                text = "Распознанное показание",
-                                color = Color.Gray
-                            )
-
-                            Spacer(
-                                modifier = Modifier.height(8.dp)
-                            )
-
-                            OutlinedTextField(
-                                value = recognizedValue,
-                                onValueChange = {
-                                    recognizedValue =
-                                        it.filter { char ->
-                                            char.isDigit()
-                                        }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = {
-                                    Text("Показание")
-                                },
-                                keyboardOptions =
-                                    KeyboardOptions(
-                                        keyboardType =
-                                            KeyboardType.Number
-                                    ),
-                                singleLine = true
-                            )
-
-                            if (errorText.isNotBlank()) {
-
-                                Spacer(
-                                    modifier = Modifier.height(8.dp)
-                                )
-
-                                Text(
-                                    text = errorText,
-                                    color = Color.Red
-                                )
-                            }
-
-                            if (recognizedValue.isNotBlank()) {
-
-                                Spacer(
-                                    modifier = Modifier.height(16.dp)
-                                )
-
-                                Text(
-                                    text = "Это верное показание?",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-
-                                Spacer(
-                                    modifier = Modifier.height(12.dp)
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-
-                                    Button(
-                                        onClick = {
-
-                                            recognizedValue = ""
-                                            errorText = ""
-
-                                            val uri =
-                                                createImageUri()
-
-                                            photoUri = uri
-
-                                            cameraLauncher.launch(uri)
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp)
-                                    ) {
-
-                                        Text("ПЕРЕСНЯТЬ")
-                                    }
-
-                                    Spacer(
-                                        modifier =
-                                            Modifier.padding(6.dp)
-                                    )
-
-                                    Button(
-                                        onClick = {
-
-                                            // Следующий этап:
-                                            // сохранить показание
-                                            // и отправить поставщику
-
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp),
-                                        colors =
-                                            ButtonDefaults.buttonColors(
-                                                containerColor =
-                                                    primaryColor
-                                            )
-                                    ) {
-
-                                        Text("ПОДТВЕРДИТЬ")
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(
-                        modifier = Modifier.height(24.dp)
-                    )
-
-                    if (photoUri == null) {
-
-                        Button(
-                            onClick = {
-
-                                val uri =
-                                    createImageUri()
-
-                                photoUri = uri
-
-                                cameraLauncher.launch(uri)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(58.dp),
-                            shape =
-                                RoundedCornerShape(14.dp),
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    containerColor =
-                                        primaryColor
-                                )
+                        if (
+                            recognizedValue.isNotBlank()
                         ) {
 
                             Text(
                                 text =
-                                    "📷 СФОТОГРАФИРОВАТЬ СЧЁТЧИК",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
+                                    "Это верное показание?",
+
+                                fontSize = 18.sp,
+                                fontWeight =
+                                    FontWeight.Medium
                             )
+
+                            Spacer(
+                                modifier =
+                                    Modifier.height(12.dp)
+                            )
+
+                            Row(
+                                modifier =
+                                    Modifier.fillMaxWidth(),
+
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(
+                                        12.dp
+                                    )
+                            ) {
+
+                                Button(
+                                    onClick = {
+
+                                        val newUri =
+                                            createImageUri()
+
+                                        photoUri =
+                                            newUri
+
+                                        recognizedValue =
+                                            ""
+
+                                        errorText =
+                                            ""
+
+                                        cameraLauncher
+                                            .launch(
+                                                newUri
+                                            )
+                                    },
+
+                                    modifier =
+                                        Modifier.weight(
+                                            1f
+                                        )
+                                ) {
+
+                                    Text(
+                                        "ПЕРЕСНЯТЬ"
+                                    )
+                                }
+
+                                Button(
+                                    onClick = {
+
+                                        /*
+                                         Следующий этап:
+                                         сохраняем показание
+                                         в локальную базу.
+                                        */
+
+                                    },
+
+                                    enabled =
+                                        recognizedValue
+                                            .isNotBlank(),
+
+                                    modifier =
+                                        Modifier.weight(
+                                            1f
+                                        )
+                                ) {
+
+                                    Text(
+                                        "ПОДТВЕРДИТЬ"
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+
+                if (
+                    errorText.isNotBlank()
+                ) {
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(12.dp)
+                    )
+
+                    Text(
+                        text =
+                            errorText,
+
+                        color =
+                            MaterialTheme
+                                .colorScheme
+                                .error,
+
+                        textAlign =
+                            TextAlign.Center
+                    )
+                }
             }
         }
+
+        Spacer(
+            modifier =
+                Modifier.height(20.dp)
+        )
+
+        Text(
+            text =
+                "История показаний пока пуста",
+
+            color =
+                Color.Gray
+        )
     }
 }
