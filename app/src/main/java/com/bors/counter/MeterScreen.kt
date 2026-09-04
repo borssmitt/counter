@@ -1,5 +1,6 @@
 package com.bors.counter
 
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,6 +45,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 
+
 @Composable
 fun MeterScreen(
     category: MeterCategory,
@@ -71,6 +73,25 @@ fun MeterScreen(
         mutableStateOf("")
     }
 
+
+    // ---------------------------------------------------------
+    // CONFIRMED READING
+    // ---------------------------------------------------------
+
+    var confirmedValue by remember {
+        mutableStateOf("")
+    }
+
+
+    // ---------------------------------------------------------
+    // SEND SCREEN
+    // ---------------------------------------------------------
+
+    var showSendScreen by remember {
+        mutableStateOf(false)
+    }
+
+
     var isProcessing by remember {
         mutableStateOf(false)
     }
@@ -79,12 +100,10 @@ fun MeterScreen(
         mutableStateOf("")
     }
 
-    /*
-     Если провайдер ещё не настроен,
-     сразу показываем настройки.
 
-     Если уже настроен —
-     сразу показываем рабочий экран.
+    /*
+     Если категория ещё не настроена,
+     сразу показываем настройки.
     */
     var showSettings by remember(category) {
         mutableStateOf(
@@ -95,6 +114,11 @@ fun MeterScreen(
     var justSaved by remember {
         mutableStateOf(false)
     }
+
+
+    // ---------------------------------------------------------
+    // CREATE PHOTO FILE
+    // ---------------------------------------------------------
 
     fun createImageUri(): Uri {
 
@@ -122,9 +146,10 @@ fun MeterScreen(
         )
     }
 
-    // -------------------------
+
+    // ---------------------------------------------------------
     // OCR
-    // -------------------------
+    // ---------------------------------------------------------
 
     fun recognizeText(
         uri: Uri
@@ -146,8 +171,10 @@ fun MeterScreen(
                 "Укажите, сколько цифр до запятой"
 
             isProcessing = false
+
             return
         }
+
 
         val image =
             try {
@@ -163,16 +190,20 @@ fun MeterScreen(
                     "Не удалось открыть фотографию"
 
                 isProcessing = false
+
                 return
             }
+
 
         val recognizer =
             TextRecognition.getClient(
                 TextRecognizerOptions.DEFAULT_OPTIONS
             )
 
+
         recognizer
             .process(image)
+
             .addOnSuccessListener { visionText ->
 
                 val imageCenterX =
@@ -181,50 +212,53 @@ fun MeterScreen(
                 val imageCenterY =
                     image.height / 2.0
 
+
                 data class Candidate(
                     val digits: String,
                     val distance: Double
                 )
 
+
                 val candidates =
                     mutableListOf<Candidate>()
 
+
                 for (
-                    block in
-                    visionText.textBlocks
+                    block
+                    in visionText.textBlocks
                 ) {
 
                     for (
-                        line in
-                        block.lines
+                        line
+                        in block.lines
                     ) {
 
                         val digits =
-                            line.text
-                                .filter {
-                                    it.isDigit()
-                                }
+                            line.text.filter {
+                                it.isDigit()
+                            }
 
                         val box =
                             line.boundingBox
 
+
                         if (
-                            digits.length >=
-                            requiredDigits &&
+                            digits.length >= requiredDigits &&
                             box != null
                         ) {
 
                             val dx =
                                 box.centerX() -
-                                imageCenterX
+                                    imageCenterX
 
                             val dy =
                                 box.centerY() -
-                                imageCenterY
+                                    imageCenterY
 
                             val distance =
                                 dx * dx +
-                                dy * dy
+                                    dy * dy
+
 
                             candidates.add(
                                 Candidate(
@@ -239,11 +273,12 @@ fun MeterScreen(
                     }
                 }
 
+
                 val bestCandidate =
-                    candidates
-                        .minByOrNull {
-                            it.distance
-                        }
+                    candidates.minByOrNull {
+                        it.distance
+                    }
+
 
                 if (
                     bestCandidate != null
@@ -260,11 +295,14 @@ fun MeterScreen(
 
                     errorText =
                         "Не удалось найти показание. " +
-                        "Держите окно счётчика ближе к центру кадра."
+                            "Держите окно счётчика " +
+                            "ближе к центру кадра."
                 }
+
 
                 isProcessing = false
             }
+
             .addOnFailureListener {
 
                 errorText =
@@ -274,36 +312,295 @@ fun MeterScreen(
             }
     }
 
-    // -------------------------
+
+    // ---------------------------------------------------------
     // CAMERA
-    // -------------------------
+    // ---------------------------------------------------------
 
     val cameraLauncher =
         rememberLauncherForActivityResult(
             contract =
-                ActivityResultContracts
-                    .TakePicture()
+                ActivityResultContracts.TakePicture()
         ) { success ->
 
-            if (
-                success &&
-                photoUri != null
-            ) {
+            if (success) {
 
-                recognizeText(
-                    photoUri!!
-                )
+                photoUri?.let { uri ->
+
+                    recognizeText(
+                        uri
+                    )
+                }
 
             } else {
 
                 errorText =
-                    "Фотография не была сделана"
+                    "Фотография не сделана"
             }
         }
 
-    // -------------------------
-    // SCREEN
-    // -------------------------
+
+    // =========================================================
+    // SEND SCREEN
+    // =========================================================
+
+    if (showSendScreen) {
+
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(
+                        rememberScrollState()
+                    )
+                    .padding(20.dp),
+
+            horizontalAlignment =
+                Alignment.CenterHorizontally
+        ) {
+
+            Text(
+                text =
+                    "Отправить показание",
+
+                fontSize =
+                    28.sp,
+
+                fontWeight =
+                    FontWeight.Bold
+            )
+
+
+            Spacer(
+                modifier =
+                    Modifier.height(24.dp)
+            )
+
+
+            Card(
+                modifier =
+                    Modifier.fillMaxWidth()
+            ) {
+
+                Column(
+                    modifier =
+                        Modifier.padding(20.dp)
+                ) {
+
+                    Text(
+                        text =
+                            when (category) {
+
+                                MeterCategory.GAS ->
+                                    "🔥 Газ"
+
+                                MeterCategory.ELECTRICITY ->
+                                    "⚡ Электричество"
+                            },
+
+                        fontSize =
+                            22.sp,
+
+                        fontWeight =
+                            FontWeight.Bold
+                    )
+
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(18.dp)
+                    )
+
+
+                    Text(
+                        text =
+                            "Провайдер"
+                    )
+
+                    Text(
+                        text =
+                            providerName.ifBlank {
+                                "Не указан"
+                            },
+
+                        fontWeight =
+                            FontWeight.SemiBold
+                    )
+
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(14.dp)
+                    )
+
+
+                    Text(
+                        text =
+                            "Email"
+                    )
+
+                    Text(
+                        text =
+                            providerEmail.ifBlank {
+                                "Не указан"
+                            },
+
+                        fontWeight =
+                            FontWeight.SemiBold
+                    )
+
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(14.dp)
+                    )
+
+
+                    Text(
+                        text =
+                            "Лицевой счёт"
+                    )
+
+                    Text(
+                        text =
+                            accountNumber.ifBlank {
+                                "Не указан"
+                            },
+
+                        fontWeight =
+                            FontWeight.SemiBold
+                    )
+
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(20.dp)
+                    )
+
+
+                    Text(
+                        text =
+                            "Показание"
+                    )
+
+                    Text(
+                        text =
+                            confirmedValue,
+
+                        fontSize =
+                            32.sp,
+
+                        fontWeight =
+                            FontWeight.Bold
+                    )
+                }
+            }
+
+
+            Spacer(
+                modifier =
+                    Modifier.height(24.dp)
+            )
+
+
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth(),
+
+                horizontalArrangement =
+                    Arrangement.spacedBy(
+                        12.dp
+                    )
+            ) {
+
+                OutlinedButton(
+                    onClick = {
+
+                        showSendScreen =
+                            false
+
+                    },
+
+                    modifier =
+                        Modifier.weight(
+                            1f
+                        )
+                ) {
+
+                    Text(
+                        "НАЗАД"
+                    )
+                }
+
+
+                Button(
+                    onClick = {
+
+                        /*
+                         Здесь следующим этапом
+                         будет реальная отправка
+                         показания провайдеру.
+
+                         Пока ничего не сохраняем
+                         и не показываем ложный
+                         успешный результат.
+                        */
+
+                        errorText =
+                            "Отправка провайдеру пока не подключена"
+
+                    },
+
+                    modifier =
+                        Modifier.weight(
+                            1f
+                        )
+                ) {
+
+                    Text(
+                        "ОТПРАВИТЬ"
+                    )
+                }
+            }
+
+
+            if (
+                errorText.isNotBlank()
+            ) {
+
+                Spacer(
+                    modifier =
+                        Modifier.height(18.dp)
+                )
+
+                Text(
+                    text =
+                        errorText,
+
+                    color =
+                        MaterialTheme
+                            .colorScheme
+                            .error,
+
+                    textAlign =
+                        TextAlign.Center
+                )
+            }
+
+
+            Spacer(
+                modifier =
+                    Modifier.height(40.dp)
+            )
+
+            return
+        }
+    }
+
+
+    // =========================================================
+    // NORMAL METER SCREEN
+    // =========================================================
 
     Column(
         modifier =
@@ -318,52 +615,55 @@ fun MeterScreen(
             Alignment.CenterHorizontally
     ) {
 
-        Row(
+
+        // -----------------------------------------------------
+        // TITLE
+        // -----------------------------------------------------
+
+        Text(
+            text =
+                when (category) {
+
+                    MeterCategory.GAS ->
+                        "🔥 Газ"
+
+                    MeterCategory.ELECTRICITY ->
+                        "⚡ Электричество"
+                },
+
+            fontSize =
+                30.sp,
+
+            fontWeight =
+                FontWeight.Bold
+        )
+
+
+        Spacer(
             modifier =
-                Modifier.fillMaxWidth(),
+                Modifier.height(8.dp)
+        )
 
-            horizontalArrangement =
-                Arrangement.SpaceBetween,
 
-            verticalAlignment =
-                Alignment.CenterVertically
+        OutlinedButton(
+            onClick = onBack
         ) {
 
-            Button(
-                onClick = onBack
-            ) {
-
-                Text(
-                    "← Назад"
-                )
-            }
-
             Text(
-                text =
-                    if (
-                        category ==
-                        MeterCategory.GAS
-                    ) {
-                        "🔥 Газ"
-                    } else {
-                        "⚡ Электричество"
-                    },
-
-                fontSize = 24.sp,
-
-                fontWeight =
-                    FontWeight.Bold
+                "← НА ГЛАВНУЮ"
             )
         }
+
 
         Spacer(
             modifier =
                 Modifier.height(20.dp)
         )
 
-        // -------------------------
-        // SETTINGS OPEN
-        // -------------------------
+
+        // -----------------------------------------------------
+        // SETTINGS
+        // -----------------------------------------------------
 
         if (showSettings) {
 
@@ -374,22 +674,26 @@ fun MeterScreen(
 
                 Column(
                     modifier =
-                        Modifier.padding(20.dp)
+                        Modifier.padding(18.dp)
                 ) {
 
                     Text(
-                        text = "Настройки",
+                        text =
+                            "Настройки",
 
-                        fontSize = 22.sp,
+                        fontSize =
+                            22.sp,
 
                         fontWeight =
                             FontWeight.Bold
                     )
 
+
                     Spacer(
                         modifier =
-                            Modifier.height(14.dp)
+                            Modifier.height(16.dp)
                     )
+
 
                     OutlinedTextField(
                         value =
@@ -398,22 +702,25 @@ fun MeterScreen(
                         onValueChange =
                             onProviderNameChange,
 
-                        modifier =
-                            Modifier.fillMaxWidth(),
-
                         label = {
                             Text(
-                                "Название провайдера"
+                                "Провайдер"
                             )
                         },
 
-                        singleLine = true
+                        modifier =
+                            Modifier.fillMaxWidth(),
+
+                        singleLine =
+                            true
                     )
+
 
                     Spacer(
                         modifier =
-                            Modifier.height(10.dp)
+                            Modifier.height(12.dp)
                     )
+
 
                     OutlinedTextField(
                         value =
@@ -422,14 +729,14 @@ fun MeterScreen(
                         onValueChange =
                             onProviderEmailChange,
 
-                        modifier =
-                            Modifier.fillMaxWidth(),
-
                         label = {
                             Text(
                                 "Email провайдера"
                             )
                         },
+
+                        modifier =
+                            Modifier.fillMaxWidth(),
 
                         keyboardOptions =
                             KeyboardOptions(
@@ -437,13 +744,16 @@ fun MeterScreen(
                                     KeyboardType.Email
                             ),
 
-                        singleLine = true
+                        singleLine =
+                            true
                     )
+
 
                     Spacer(
                         modifier =
-                            Modifier.height(10.dp)
+                            Modifier.height(12.dp)
                     )
+
 
                     OutlinedTextField(
                         value =
@@ -452,22 +762,25 @@ fun MeterScreen(
                         onValueChange =
                             onAccountNumberChange,
 
-                        modifier =
-                            Modifier.fillMaxWidth(),
-
                         label = {
                             Text(
                                 "Лицевой счёт"
                             )
                         },
 
-                        singleLine = true
+                        modifier =
+                            Modifier.fillMaxWidth(),
+
+                        singleLine =
+                            true
                     )
+
 
                     Spacer(
                         modifier =
-                            Modifier.height(10.dp)
+                            Modifier.height(12.dp)
                     )
+
 
                     OutlinedTextField(
                         value =
@@ -475,17 +788,17 @@ fun MeterScreen(
 
                         onValueChange = { value ->
 
-                            onDigitsCountChange(
-                                value
-                                    .filter {
-                                        it.isDigit()
-                                    }
-                                    .take(2)
-                            )
-                        },
+                            if (
+                                value.all {
+                                    it.isDigit()
+                                }
+                            ) {
 
-                        modifier =
-                            Modifier.fillMaxWidth(),
+                                onDigitsCountChange(
+                                    value
+                                )
+                            }
+                        },
 
                         label = {
                             Text(
@@ -494,11 +807,13 @@ fun MeterScreen(
                         },
 
                         supportingText = {
-
                             Text(
                                 "Берём это количество цифр слева"
                             )
                         },
+
+                        modifier =
+                            Modifier.fillMaxWidth(),
 
                         keyboardOptions =
                             KeyboardOptions(
@@ -506,22 +821,27 @@ fun MeterScreen(
                                     KeyboardType.Number
                             ),
 
-                        singleLine = true
+                        singleLine =
+                            true
                     )
+
 
                     Spacer(
                         modifier =
-                            Modifier.height(16.dp)
+                            Modifier.height(18.dp)
                     )
+
 
                     Button(
                         onClick = {
 
                             onSaveSettings()
 
-                            justSaved = true
+                            justSaved =
+                                true
 
-                            showSettings = false
+                            showSettings =
+                                false
                         },
 
                         modifier =
@@ -529,7 +849,7 @@ fun MeterScreen(
                     ) {
 
                         Text(
-                            "СОХРАНИТЬ НАСТРОЙКИ"
+                            "СОХРАНИТЬ"
                         )
                     }
                 }
@@ -537,52 +857,41 @@ fun MeterScreen(
 
         } else {
 
-            // -------------------------
-            // SAVED SETTINGS SUMMARY
-            // -------------------------
-
             if (justSaved) {
 
                 Text(
                     text =
                         "✓ Данные сохранены",
 
-                    fontSize = 18.sp,
-
-                    fontWeight =
-                        FontWeight.Bold
+                    color =
+                        Color.Gray
                 )
+
 
                 Spacer(
                     modifier =
-                        Modifier.height(12.dp)
+                        Modifier.height(8.dp)
                 )
             }
 
-            Text(
-                text =
-                    if (
-                        providerName.isBlank()
-                    ) {
-                        "Провайдер не настроен"
-                    } else {
-                        providerName
-                    },
 
-                fontSize = 19.sp,
+            if (
+                providerName.isNotBlank()
+            ) {
 
-                fontWeight =
-                    FontWeight.Medium
-            )
+                Text(
+                    text =
+                        providerName,
+
+                    fontWeight =
+                        FontWeight.SemiBold
+                )
+            }
+
 
             if (
                 providerEmail.isNotBlank()
             ) {
-
-                Spacer(
-                    modifier =
-                        Modifier.height(4.dp)
-                )
 
                 Text(
                     text =
@@ -593,21 +902,22 @@ fun MeterScreen(
                 )
             }
 
+
             Spacer(
                 modifier =
                     Modifier.height(10.dp)
             )
 
+
             OutlinedButton(
                 onClick = {
 
-                    showSettings = true
+                    showSettings =
+                        true
 
-                    justSaved = false
-                },
-
-                modifier =
-                    Modifier.fillMaxWidth()
+                    justSaved =
+                        false
+                }
             ) {
 
                 Text(
@@ -616,34 +926,38 @@ fun MeterScreen(
             }
         }
 
-        // -------------------------
-        // CAMERA BUTTON
-        // -------------------------
 
         Spacer(
             modifier =
-                Modifier.height(22.dp)
+                Modifier.height(24.dp)
         )
+
+
+        // -----------------------------------------------------
+        // TAKE PHOTO
+        // -----------------------------------------------------
 
         Button(
             onClick = {
 
-                val newUri =
-                    createImageUri()
-
-                photoUri =
-                    newUri
+                errorText =
+                    ""
 
                 recognizedValue =
                     ""
 
-                errorText =
+                confirmedValue =
                     ""
 
-                cameraLauncher
-                    .launch(
-                        newUri
-                    )
+                val uri =
+                    createImageUri()
+
+                photoUri =
+                    uri
+
+                cameraLauncher.launch(
+                    uri
+                )
             },
 
             modifier =
@@ -655,49 +969,41 @@ fun MeterScreen(
             )
         }
 
-        // -------------------------
-        // PHOTO
-        // -------------------------
 
-        if (
-            photoUri != null
-        ) {
+        // -----------------------------------------------------
+        // PHOTO PREVIEW
+        // -----------------------------------------------------
+
+        photoUri?.let { uri ->
 
             Spacer(
                 modifier =
-                    Modifier.height(18.dp)
+                    Modifier.height(20.dp)
             )
 
+
             val bitmap =
-                remember(
-                    photoUri
-                ) {
+                remember(uri) {
 
                     try {
 
                         context
                             .contentResolver
                             .openInputStream(
-                                photoUri!!
+                                uri
                             )
                             ?.use {
-                                inputStream ->
-
-                                android
-                                    .graphics
-                                    .BitmapFactory
-                                    .decodeStream(
-                                        inputStream
-                                    )
+                                BitmapFactory.decodeStream(
+                                    it
+                                )
                             }
 
-                    } catch (
-                        e: Exception
-                    ) {
+                    } catch (e: Exception) {
 
                         null
                     }
                 }
+
 
             if (
                 bitmap != null
@@ -705,8 +1011,7 @@ fun MeterScreen(
 
                 Image(
                     bitmap =
-                        bitmap
-                            .asImageBitmap(),
+                        bitmap.asImageBitmap(),
 
                     contentDescription =
                         "Фото счётчика",
@@ -714,174 +1019,210 @@ fun MeterScreen(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .height(
-                                220.dp
-                            ),
+                            .height(280.dp),
 
                     contentScale =
                         ContentScale.Fit
                 )
             }
+        }
+
+
+        // -----------------------------------------------------
+        // PROCESSING
+        // -----------------------------------------------------
+
+        if (isProcessing) {
+
+            Spacer(
+                modifier =
+                    Modifier.height(20.dp)
+            )
+
+            CircularProgressIndicator()
+
+            Spacer(
+                modifier =
+                    Modifier.height(10.dp)
+            )
+
+            Text(
+                "Распознаём показание..."
+            )
+        }
+
+
+        // -----------------------------------------------------
+        // RECOGNIZED VALUE
+        // -----------------------------------------------------
+
+        if (
+            recognizedValue.isNotBlank() &&
+            !isProcessing
+        ) {
+
+            Spacer(
+                modifier =
+                    Modifier.height(20.dp)
+            )
+
+
+            Text(
+                text =
+                    "Распознанное показание",
+
+                fontSize =
+                    18.sp,
+
+                fontWeight =
+                    FontWeight.SemiBold
+            )
+
+
+            Spacer(
+                modifier =
+                    Modifier.height(10.dp)
+            )
+
+
+            OutlinedTextField(
+                value =
+                    recognizedValue,
+
+                onValueChange = { value ->
+
+                    if (
+                        value.all {
+                            it.isDigit()
+                        }
+                    ) {
+
+                        recognizedValue =
+                            value
+                    }
+                },
+
+                label = {
+                    Text(
+                        "Показание"
+                    )
+                },
+
+                modifier =
+                    Modifier.fillMaxWidth(),
+
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType =
+                            KeyboardType.Number
+                    ),
+
+                singleLine =
+                    true
+            )
+
+
+            Spacer(
+                modifier =
+                    Modifier.height(12.dp)
+            )
+
+
+            Text(
+                text =
+                    "Это верные показания?",
+
+                fontWeight =
+                    FontWeight.SemiBold
+            )
+
 
             Spacer(
                 modifier =
                     Modifier.height(14.dp)
             )
 
-            if (
-                isProcessing
+
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth(),
+
+                horizontalArrangement =
+                    Arrangement.spacedBy(
+                        12.dp
+                    )
             ) {
 
-                CircularProgressIndicator()
-
-                Spacer(
-                    modifier =
-                        Modifier.height(8.dp)
-                )
-
-                Text(
-                    "Распознаём показание..."
-                )
-
-            } else {
-
-                OutlinedTextField(
-                    value =
-                        recognizedValue,
-
-                    onValueChange = {
-                        value ->
-
-                        val maxDigits =
-                            digitsCount
-                                .toIntOrNull()
-                                ?: 20
+                OutlinedButton(
+                    onClick = {
 
                         recognizedValue =
-                            value
-                                .filter {
-                                    it.isDigit()
-                                }
-                                .take(
-                                    maxDigits
-                                )
-                    },
+                            ""
 
-                    modifier =
-                        Modifier.fillMaxWidth(),
+                        confirmedValue =
+                            ""
 
-                    label = {
-                        Text(
-                            "Распознанное показание"
+                        errorText =
+                            ""
+
+                        val uri =
+                            createImageUri()
+
+                        photoUri =
+                            uri
+
+                        cameraLauncher.launch(
+                            uri
                         )
                     },
 
-                    keyboardOptions =
-                        KeyboardOptions(
-                            keyboardType =
-                                KeyboardType.Number
-                        ),
-
-                    singleLine = true
-                )
-
-                if (
-                    recognizedValue
-                        .isNotBlank()
+                    modifier =
+                        Modifier.weight(
+                            1f
+                        )
                 ) {
 
-                    Spacer(
-                        modifier =
-                            Modifier.height(14.dp)
+                    Text(
+                        "ПЕРЕСНЯТЬ"
                     )
+                }
+
+
+                Button(
+                    onClick = {
+
+                        if (
+                            recognizedValue.isNotBlank()
+                        ) {
+
+                            confirmedValue =
+                                recognizedValue
+
+                            showSendScreen =
+                                true
+
+                            errorText =
+                                ""
+                        }
+                    },
+
+                    modifier =
+                        Modifier.weight(
+                            1f
+                        )
+                ) {
 
                     Text(
-                        text =
-                            "Это верное показание?",
-
-                        fontSize =
-                            18.sp,
-
-                        fontWeight =
-                            FontWeight.Bold
+                        "ПОДТВЕРДИТЬ"
                     )
-
-                    Spacer(
-                        modifier =
-                            Modifier.height(14.dp)
-                    )
-
-                    Row(
-                        modifier =
-                            Modifier.fillMaxWidth(),
-
-                        horizontalArrangement =
-                            Arrangement.spacedBy(
-                                12.dp
-                            )
-                    ) {
-
-                        Button(
-                            onClick = {
-
-                                val newUri =
-                                    createImageUri()
-
-                                photoUri =
-                                    newUri
-
-                                recognizedValue =
-                                    ""
-
-                                errorText =
-                                    ""
-
-                                cameraLauncher
-                                    .launch(
-                                        newUri
-                                    )
-                            },
-
-                            modifier =
-                                Modifier.weight(
-                                    1f
-                                )
-                        ) {
-
-                            Text(
-                                "ПЕРЕСНЯТЬ"
-                            )
-                        }
-
-                        Button(
-                            onClick = {
-
-                                if (recognizedValue.isNotBlank()) {
-                                    onConfirmReading(
-                                        recognizedValue
-                                    )
-                                }
-
-                            },
-
-                            modifier =
-                                Modifier.weight(
-                                    1f
-                                )
-                        ) {
-
-                            Text(
-                                "ПОДТВЕРДИТЬ"
-                            )
-                        }
-                    }
                 }
             }
         }
 
-        // -------------------------
+
+        // -----------------------------------------------------
         // ERROR
-        // -------------------------
+        // -----------------------------------------------------
 
         if (
             errorText.isNotBlank()
@@ -891,6 +1232,7 @@ fun MeterScreen(
                 modifier =
                     Modifier.height(14.dp)
             )
+
 
             Text(
                 text =
@@ -906,8 +1248,7 @@ fun MeterScreen(
             )
         }
 
-        // дополнительное пространство,
-        // чтобы нижние кнопки было удобно нажимать
+
         Spacer(
             modifier =
                 Modifier.height(50.dp)
