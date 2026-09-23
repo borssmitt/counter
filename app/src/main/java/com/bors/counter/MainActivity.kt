@@ -37,6 +37,10 @@ fun CounterApp() {
         )
     }
 
+    val secureStorage = remember {
+        SecureStorage(context)
+    }
+
 
     // ---------------------------------------------------------
     // HISTORY
@@ -89,6 +93,11 @@ fun CounterApp() {
                 "gas_provider_email",
                 ""
             ) ?: ""
+        )
+    }
+    var gasPassword by remember {
+        mutableStateOf(
+            secureStorage.loadGasPassword()
         )
     }
 
@@ -225,6 +234,13 @@ fun CounterApp() {
                     electricityProviderEmail
                 },
 
+            password =
+                if (isGas) {
+                gasPassword
+                } else {
+                    ""
+                },
+
             accountNumber =
                 if (isGas) {
                     gasAccountNumber
@@ -270,6 +286,12 @@ fun CounterApp() {
                         value
                 }
             },
+            onPasswordChange = { value ->
+
+                if (isGas) {
+                    gasPassword = value
+                }
+            },
 
 
             // -------------------------------------------------
@@ -311,6 +333,11 @@ fun CounterApp() {
             onSaveSettings = {
 
                 if (isGas) {
+
+                     secureStorage.saveGasPassword(
+                         gasPassword
+                     )
+
 
                     preferences
                         .edit()

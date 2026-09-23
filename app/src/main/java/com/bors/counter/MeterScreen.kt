@@ -1,5 +1,5 @@
 package com.bors.counter
-
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,10 +51,12 @@ fun MeterScreen(
     category: MeterCategory,
     providerName: String,
     providerEmail: String,
+    password: String,
     accountNumber: String,
     digitsCount: String,
     onProviderNameChange: (String) -> Unit,
     onProviderEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
     onAccountNumberChange: (String) -> Unit,
     onDigitsCountChange: (String) -> Unit,
     onSaveSettings: () -> Unit,
@@ -433,11 +435,15 @@ fun MeterScreen(
                             Modifier.height(14.dp)
                     )
 
-
                     Text(
                         text =
-                            "Email"
-                    )
+                            if (category == MeterCategory.GAS) {
+                                "Email для входа"
+                            } else {
+                                "Email"
+                            }
+                        )
+                   
 
                     Text(
                         text =
@@ -729,11 +735,15 @@ fun MeterScreen(
                         onValueChange =
                             onProviderEmailChange,
 
-                        label = {
-                            Text(
+                    label = {
+                        Text(
+                            if (category == MeterCategory.GAS) {
+                                "Email для входа"
+                            } else {
                                 "Email провайдера"
-                            )
-                        },
+                            }
+                        )
+                    },
 
                         modifier =
                             Modifier.fillMaxWidth(),
@@ -746,7 +756,7 @@ fun MeterScreen(
 
                         singleLine =
                             true
-                    )
+                   )
 
 
                     Spacer(
@@ -754,6 +764,41 @@ fun MeterScreen(
                             Modifier.height(12.dp)
                     )
 
+if (category == MeterCategory.GAS) {
+
+    OutlinedTextField(
+        value = password,
+
+        onValueChange = onPasswordChange,
+
+        label = {
+            Text(
+                "Пароль"
+            )
+        },
+
+        modifier =
+            Modifier.fillMaxWidth(),
+
+        visualTransformation =
+            PasswordVisualTransformation(),
+
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType =
+                    KeyboardType.Password
+            ),
+
+        singleLine =
+            true
+    )
+
+
+    Spacer(
+        modifier =
+            Modifier.height(12.dp)
+    )
+}
 
                     OutlinedTextField(
                         value =
